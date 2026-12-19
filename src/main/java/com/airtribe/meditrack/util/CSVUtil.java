@@ -1,0 +1,15 @@
+package com.airtribe.meditrack.util;
+import com.airtribe.meditrack.entity.*; import java.io.*; import java.nio.file.*; import java.time.LocalDateTime; import java.util.*;
+/** CSV persistence. Fields used here do not contain commas in the sample application. */
+public final class CSVUtil {
+    private CSVUtil() {}
+    private static void write(Path path,List<String> lines){try{Files.createDirectories(path.getParent());try(BufferedWriter writer=Files.newBufferedWriter(path)){for(String line:lines){writer.write(line);writer.newLine();}}}catch(IOException e){throw new UncheckedIOException(e);}}
+    public static void saveDoctors(DataStore<Doctor> store,Path path){List<String> out=new ArrayList<>();out.add("id,name,age,gender,phone,specialization,fee");for(Doctor d:store.findAll())out.add(String.join(",",String.valueOf(d.getId()),safe(d.getName()),String.valueOf(d.getAge()),safe(d.getGender()),safe(d.getPhoneNumber()),safe(d.getSpecialization()),String.valueOf(d.getConsultationFee())));write(path,out);}
+    public static void savePatients(DataStore<Patient> store,Path path){List<String> out=new ArrayList<>();out.add("id,name,age,gender,phone,bloodGroup");for(Patient p:store.findAll())out.add(String.join(",",String.valueOf(p.getId()),safe(p.getName()),String.valueOf(p.getAge()),safe(p.getGender()),safe(p.getPhoneNumber()),safe(p.getBloodGroup())));write(path,out);}
+    public static void saveAppointments(DataStore<Appointment> store,Path path){List<String> out=new ArrayList<>();out.add("id,doctorId,patientId,dateTime,status");for(Appointment a:store.findAll())out.add(a.getId()+","+a.getDoctor().getId()+","+a.getPatient().getId()+","+a.getDateTime()+","+a.getStatus());write(path,out);}
+    public static void loadDoctors(DataStore<Doctor> store,Path path){if(!Files.exists(path))return;read(path).stream().skip(1).filter(s->!s.isBlank()).forEach(s->{String[] x=s.split(",",-1);store.add(Integer.parseInt(x[0]),new Doctor(Integer.parseInt(x[0]),x[1],Integer.parseInt(x[2]),x[3],x[4],x[5],Double.parseDouble(x[6])));});}
+    public static void loadPatients(DataStore<Patient> store,Path path){if(!Files.exists(path))return;read(path).stream().skip(1).filter(s->!s.isBlank()).forEach(s->{String[] x=s.split(",",-1);store.add(Integer.parseInt(x[0]),new Patient(Integer.parseInt(x[0]),x[1],Integer.parseInt(x[2]),x[3],x[4],x[5]));});}
+    public static void loadAppointments(DataStore<Appointment> store,DataStore<Doctor> doctors,DataStore<Patient> patients,Path path){if(!Files.exists(path))return;read(path).stream().skip(1).filter(s->!s.isBlank()).forEach(s->{String[] x=s.split(",",-1);Doctor d=doctors.findById(Integer.parseInt(x[1])).orElseThrow();Patient p=patients.findById(Integer.parseInt(x[2])).orElseThrow();Appointment a=new Appointment(Integer.parseInt(x[0]),d,p,LocalDateTime.parse(x[3]));if("CANCELLED".equals(x[4]))a.cancel();store.add(a.getId(),a);});}
+    private static List<String> read(Path p){try{return Files.readAllLines(p);}catch(IOException e){throw new UncheckedIOException(e);}}
+    private static String safe(String s){return s.replace(","," ").replace("\n"," ");}
+}
